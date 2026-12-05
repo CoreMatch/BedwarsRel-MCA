@@ -156,7 +156,7 @@ public class MatchReportPayloadTest {
   public void durationMatchesTheTruncatedTimestamps() {
     // started 500ms after an epoch second, finished 89.7s later: the raw
     // millisecond difference floors to 89, but the RFC 3339 timestamps
-    // (second-truncated) differ by 90 — and HA-Contract v1.4.0 rejects a
+    // (second-truncated) differ by 90 — and MC-Contract v1.4.0 rejects a
     // positive duration_seconds that disagrees with the timestamp diff.
     long started = 1_700_000_001_500L;
     long finished = started + 89_700L;

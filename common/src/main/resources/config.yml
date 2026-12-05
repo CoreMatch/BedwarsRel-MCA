@@ -963,7 +963,7 @@ player-settings:
   # Player can change that in shop, this is just a default
   old-shop-as-default: false
 
-# Match reporting configuration (MatchCoreArena, HA-Contract POST /api/matches)
+# Match reporting configuration (MatchCoreArena, MC-Contract POST /api/matches)
 match-reporting:
   # Master switch for reporting finished games to MatchCoreArena
   # type: boolean
@@ -971,7 +971,7 @@ match-reporting:
   # The API endpoint for reporting match results
   # type: string
   api-url: "https://arena.mcnb.dev/api/matches"
-  # Room-assignment endpoint prefix for the MCA room layer (HA-Contract
+  # Room-assignment endpoint prefix for the MCA room layer (MC-Contract
   # 1.10.0); the player UUID is appended at query time. Leave empty to derive
   # it from api-url (…/api/matches -> …/api/matchmaking/assignment/).
   # type: string

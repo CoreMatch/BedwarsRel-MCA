@@ -701,7 +701,7 @@ public class PlayerListener extends BaseListener {
       je.setJoinMessage(null);
 
       if (mcaRouting) {
-        // MCA room layer (HA-Contract 1.10.0): the concrete room comes
+        // MCA room layer (MC-Contract 1.10.0): the concrete room comes
         // from the assignment query, never from the legacy "first game"
         // fallback. The lookup runs off the main thread; failures return the
         // player to the proxy lobby with a message.

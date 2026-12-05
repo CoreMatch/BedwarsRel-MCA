@@ -19,7 +19,7 @@ import java.util.logging.Logger;
  * Asynchronous match-report pipeline.
  *
  * <p>Game over (main thread) → synchronous {@link MatchSummary} snapshot →
- * bounded queue → single daemon worker that POSTs to the HA-Contract
+ * bounded queue → single daemon worker that POSTs to the MC-Contract
  * {@code POST /api/matches} endpoint with retries and idempotency.
  *
  * <p>Reliability rules:
@@ -160,7 +160,7 @@ public final class MatchReportService {
     if (!this.config.isEnabled()) {
       return;
     }
-    // winner == null is a legitimate all-draw game: HA-Contract v1.4.0
+    // winner == null is a legitimate all-draw game: MC-Contract v1.4.0
     // accepts it via the unified teams shape and settles with S=0.5.
     if (this.tokenProvider == null) {
       this.warnSkipOnce("MCA match report skipped: no credentials configured");
@@ -169,7 +169,7 @@ public final class MatchReportService {
 
     MatchSummary summary;
     try {
-      // HA-Contract 1.10.0 round trip: when this game was entered through an
+      // MC-Contract 1.10.0 round trip: when this game was entered through an
       // MCA room assignment, echo the group id back so the settlement can
       // release the room reservation and link match to formed group.
       Long groupId = RoomAssignmentService.consumeGroupIdForGame(game.getName());

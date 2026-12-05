@@ -5,7 +5,7 @@ choice and needs an author decision. Each item lists the current behavior and
 the options. Nothing here blocks the current build.
 
 (Former items 1 "draw results cannot be reported" and 2 "map name not
-transmitted" were resolved by HA-Contract v1.4.0 and are no longer pending:
+transmitted" were resolved by MC-Contract v1.4.0 and are no longer pending:
 the plugin now reports all-draw games through the unified `teams` shape and
 sends `map_name`. Former item 6 "dead-letter records need a recovery path" is
 resolved by the administrative commands `/mca deadletter` and
@@ -71,7 +71,7 @@ re-report returns the existing match without settling it again.)
   (recommended, matches MatchCoreArena-Server `config/tokens.yaml`) and an
   OAuth2 `client_credentials` exchange (`credentials.token-url/client-id/
   client-secret`).
-- Why: HA-Contract v1.4.0 requires an **OPS-level credential** for reporting
+- Why: MC-Contract v1.4.0 requires an **OPS-level credential** for reporting
   (maintenance token or a `tokens.yaml` service token) and rejects ordinary
   tokens with `403 oauth_insufficient_scope` even when the scope is present.
   An HRPAuth-issued `client_credentials` access token is verified through the
@@ -86,7 +86,7 @@ re-report returns the existing match without settling it again.)
   plugin; deployments use form A (static service token, matching
   MatchCoreArena-Server `config/tokens.yaml`). Form B stays as
   protocol-level compatibility only — current servers reject it with
-  `403 oauth_insufficient_scope` under the HA-Contract v1.4.0 OPS gate.
+  `403 oauth_insufficient_scope` under the MC-Contract v1.4.0 OPS gate.
   Removing form B (b) or relaxing the server-side OPS gate (c) both touch
   the credential trust boundary and are out of scope for this batch; revisit
   if/when servers accept HRPAuth service tokens as OPS credentials.

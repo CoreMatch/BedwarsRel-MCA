@@ -24,7 +24,7 @@ out/
 .DS_Store
 CraftBukkit/
 .vscode/
-HA-Contract
+MC-Contract
 
 # Offline-build jars kept locally, not tracked
 craftbukkit-1.12.jar

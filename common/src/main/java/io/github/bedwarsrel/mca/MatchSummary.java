@@ -141,7 +141,7 @@ public final class MatchSummary {
 
   /**
    * Duration in whole seconds, derived from the same second-truncated
-   * values used for the RFC 3339 timestamps: HA-Contract v1.4.0 rejects a
+   * values used for the RFC 3339 timestamps: MC-Contract v1.4.0 rejects a
    * positive {@code duration_seconds} that disagrees with
    * {@code finished_at - started_at} (400 mca_report_inconsistent).
    */
@@ -176,7 +176,7 @@ public final class MatchSummary {
   }
 
   /**
-   * MatchCoreArena matchmaking group this game belongs to (HA-Contract
+   * MatchCoreArena matchmaking group this game belongs to (MC-Contract
    * 1.10.0 round trip): {@code > 0} when the game was entered through an
    * MCA room assignment, {@code 0} otherwise (reports without a group id
    * stay valid; the MCA-side TTL release is the backstop).

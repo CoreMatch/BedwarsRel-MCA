@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * Serializes a {@link MatchSummary} into the JSON body of the HA-Contract
+ * Serializes a {@link MatchSummary} into the JSON body of the MC-Contract
  * v1.4.0 {@code POST /api/matches} request ({@code TeamReportInput},
  * unified shape).
  *
@@ -17,7 +17,7 @@ import java.util.TimeZone;
  * {@code result} win/lose/draw), {@code duration_seconds}, {@code map_name},
  * {@code game_id} (server-side idempotency key), {@code source} ("game"),
  * {@code started_at}, {@code finished_at} and — when the game was entered
- * through an MCA room assignment (HA-Contract 1.10.0) —
+ * through an MCA room assignment (MC-Contract 1.10.0) —
  * {@code matchmaking_group_id}, which lets the settlement release the room
  * reservation and link match to formed group. A game without a winner is
  * reported as an all-draw match (settled with S=0.5 server-side).

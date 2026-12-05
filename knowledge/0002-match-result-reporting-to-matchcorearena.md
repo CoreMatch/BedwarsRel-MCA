@@ -36,7 +36,7 @@ package:
   (knowledge 0011); see PENDING-DECISIONS.md item 3.
 - Delivery: a single daemon worker drains a bounded queue
   (`match-reporting.retry.queue-capacity`; overflow is dropped with a
-  warning) and POSTs the HA-Contract v1.4.0 `POST /api/matches` payload
+  warning) and POSTs the MC-Contract v1.4.0 `POST /api/matches` payload
   built by `MatchReportPayload` in the unified shape: `match_type`, `teams`
   (each with `result` win/lose/draw), `duration_seconds`, `map_name`,
   `game_id`, `source` ("game"), RFC 3339 UTC timestamps. `duration_seconds`
@@ -156,12 +156,12 @@ package:
   (unified reporting incl. `game_id`/`map_name` since server `bbee38d`);
   settlement with `game_id` idempotency
   `/home/lnb/Desktop/HA/matchcore/MatchCoreArena-Server/internal/service/match.go::Report`.
-- Contract: HA-Contract v1.4.0
-  `/home/lnb/Desktop/HA/HA-Contract/docs/api/openapi/matchcorearena-business.yaml`
+- Contract: MC-Contract v1.4.0
+  `/home/lnb/Desktop/HA/MC-Contract/docs/api/openapi/matchcorearena-business.yaml`
   (path `/api/matches` single entry point, schemas `TeamReportInput`/
   `TeamReportInfo`/`ParticipantReport`, `game_id` idempotency, all-draw
   S=0.5) and
-  `/home/lnb/Desktop/HA/HA-Contract/docs/api/error-codes.md`
+  `/home/lnb/Desktop/HA/MC-Contract/docs/api/error-codes.md`
   (`mca_user_not_found`, `mca_user_not_provisioned`, `oauth_hrpauth_down`,
   `oauth_insufficient_scope`, `mca_report_inconsistent`,
   `mca_game_id_conflict`).

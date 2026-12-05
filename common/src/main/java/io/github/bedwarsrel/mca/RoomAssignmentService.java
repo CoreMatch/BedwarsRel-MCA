@@ -24,7 +24,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
 /**
- * Room-assignment integration of the MCA room layer (HA-Contract 1.10.0,
+ * Room-assignment integration of the MCA room layer (MC-Contract 1.10.0,
  * knowledge/0004).
  *
  * <p>When a player lands on this sub-server (bungee mode), the service

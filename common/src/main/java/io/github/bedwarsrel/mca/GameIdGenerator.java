@@ -10,7 +10,7 @@ import java.util.UUID;
 /**
  * Derives the stable idempotency key ({@code game_id}) of a finished game.
  *
- * <p>The MatchCoreArena settlement endpoint (HA-Contract
+ * <p>The MatchCoreArena settlement endpoint (MC-Contract
  * {@code POST /api/matches}) performs no deduplication and accepts no
  * client-supplied idempotency key, so repeated reports of the same game
  * would settle ratings twice. The plugin therefore keys every game by a

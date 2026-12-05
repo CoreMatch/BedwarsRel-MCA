@@ -1,7 +1,7 @@
 # 0004. Room Assignment Integration Spec (MCA Room Layer) — Implemented
 
 ## Status
-implemented (2026-11-08; written per HA-Contract 1.10.0 and MCA room
+implemented (2026-11-08; written per MC-Contract 1.10.0 and MCA room
 reservations, MatchCoreArena-Server knowledge 0019). The implementation
 lives in `common/src/main/java/io/github/bedwarsrel/mca/RoomAssignmentService.java`
 (join routing, bungee mode only),
@@ -35,7 +35,7 @@ group id back in the match report so MCA can release the reservation.
 ### 1. Query MCA after the player lands on the sub-server
 - Trigger: player join on this sub-server (the proxy only sends players
   here when MCA reported a valid assignment).
-- Call `GET /api/matchmaking/assignment/{uuid}` (HA-Contract 1.10.0)
+- Call `GET /api/matchmaking/assignment/{uuid}` (MC-Contract 1.10.0)
   with an OPS credential — reuse the `match-reporting` credential block
   (`MatchReportConfig` service token / client_credentials,
   `mca/TokenProvider.java`).
@@ -123,4 +123,4 @@ L215-222 is the precedent).
 - common/src/main/java/io/github/bedwarsrel/mca/MatchSummaryBuilder.java::fromGame (L152, map_name = region name L189)
 - common/src/main/java/io/github/bedwarsrel/mca/MatchReportPayload.java sent-fields javadoc (L16-19)
 - common/src/main/java/io/github/bedwarsrel/mca/ReportTransport.java (POST + GET since the 2026-11-08 implementation)
-- HA-Contract docs/api/openapi/matchcorearena-business.yaml 1.10.0 (assignment room/reason, matchmaking_group_id round-trip)
+- MC-Contract docs/api/openapi/matchcorearena-business.yaml 1.10.0 (assignment room/reason, matchmaking_group_id round-trip)
