@@ -786,35 +786,37 @@ public class PlayerListener extends BaseListener {
         pde.getDrops().clear();
       }
 
-      try {
-        if (!BedwarsRel.getInstance().isSpigot()) {
-          Class<?> clazz = null;
-          try {
-            clazz = Class.forName("io.github.bedwarsrel.com."
-                + BedwarsRel.getInstance().getCurrentVersion().toLowerCase()
-                + ".PerformRespawnRunnable");
-          } catch (ClassNotFoundException ex) {
-            BedwarsRel.getInstance().getBugsnag().notify(ex);
-            clazz = Class
-                .forName("io.github.bedwarsrel.com.fallback.PerformRespawnRunnable");
+      if (!game.isArenaDisconnecting(player)) {
+        try {
+          if (!BedwarsRel.getInstance().isSpigot()) {
+            Class<?> clazz = null;
+            try {
+              clazz = Class.forName("io.github.bedwarsrel.com."
+                  + BedwarsRel.getInstance().getCurrentVersion().toLowerCase()
+                  + ".PerformRespawnRunnable");
+            } catch (ClassNotFoundException ex) {
+              BedwarsRel.getInstance().getBugsnag().notify(ex);
+              clazz = Class
+                  .forName("io.github.bedwarsrel.com.fallback.PerformRespawnRunnable");
+            }
+
+            BukkitRunnable respawnRunnable =
+                (BukkitRunnable) clazz.getDeclaredConstructor(Player.class).newInstance(player);
+            respawnRunnable.runTaskLater(BedwarsRel.getInstance(), 20L);
+          } else {
+            new BukkitRunnable() {
+
+              @Override
+              public void run() {
+                player.spigot().respawn();
+              }
+            }.runTaskLater(BedwarsRel.getInstance(), 20L);
           }
 
-          BukkitRunnable respawnRunnable =
-              (BukkitRunnable) clazz.getDeclaredConstructor(Player.class).newInstance(player);
-          respawnRunnable.runTaskLater(BedwarsRel.getInstance(), 20L);
-        } else {
-          new BukkitRunnable() {
-
-            @Override
-            public void run() {
-              player.spigot().respawn();
-            }
-          }.runTaskLater(BedwarsRel.getInstance(), 20L);
+        } catch (Exception e) {
+          BedwarsRel.getInstance().getBugsnag().notify(e);
+          e.printStackTrace();
         }
-
-      } catch (Exception e) {
-        BedwarsRel.getInstance().getBugsnag().notify(e);
-        e.printStackTrace();
       }
 
       pde.setKeepInventory(
@@ -1063,11 +1065,14 @@ public class PlayerListener extends BaseListener {
       BedwarsRel.getInstance().getHolographicInteractor().unloadAllHolograms(player);
     }
 
+    Game g = BedwarsRel.getInstance().getGameManager().getGameOfPlayer(player);
+    if (g != null && g.disconnectArenaPlayer(player)) {
+      return;
+    }
+
     if (BedwarsRel.getInstance().statisticsEnabled()) {
       BedwarsRel.getInstance().getPlayerStatisticManager().unloadStatistic(player);
     }
-
-    Game g = BedwarsRel.getInstance().getGameManager().getGameOfPlayer(player);
 
     if (g == null) {
       return;

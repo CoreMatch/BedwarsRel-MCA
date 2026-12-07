@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import io.github.bedwarsrel.BedwarsRel;
+import io.github.bedwarsrel.mca.RoomAssignmentService;
 import io.github.bedwarsrel.events.BedwarsGameEndEvent;
 import io.github.bedwarsrel.utils.ChatWriter;
 import io.github.bedwarsrel.utils.Utils;
@@ -72,7 +73,8 @@ public class BungeeGameCycle extends GameCycle {
 
   @Override
   public void onGameEnds() {
-    if (BedwarsRel.getInstance().getBooleanConfig("bungeecord.full-restart", true)) {
+    if (!RoomAssignmentService.managedAdmissionRequired()
+        && BedwarsRel.getInstance().getBooleanConfig("bungeecord.full-restart", true)) {
       this.kickAllPlayers();
 
       this.getGame().resetRegion();
@@ -115,6 +117,7 @@ public class BungeeGameCycle extends GameCycle {
 
       // reset region
       this.getGame().resetRegion();
+      RoomAssignmentService.onArenaReset(this.getGame());
     }
   }
 

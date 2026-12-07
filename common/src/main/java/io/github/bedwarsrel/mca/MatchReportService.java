@@ -173,6 +173,9 @@ public final class MatchReportService {
       // MCA room assignment, echo the group id back so the settlement can
       // release the room reservation and link match to formed group.
       Long groupId = RoomAssignmentService.consumeGroupIdForGame(game.getName());
+      if (groupId == null && RoomAssignmentService.managedAdmissionRequired()) {
+        return;
+      }
       summary = MatchSummaryBuilder.fromGame(game, winner, System.currentTimeMillis(),
           groupId == null ? 0L : groupId.longValue());
     } catch (Exception e) {
@@ -180,7 +183,9 @@ public final class MatchReportService {
       return;
     }
 
-    this.submit(summary);
+    if (!RoomAssignmentService.deferArenaReport(game, summary)) {
+      this.submit(summary);
+    }
   }
 
   /**
