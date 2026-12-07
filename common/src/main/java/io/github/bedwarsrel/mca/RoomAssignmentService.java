@@ -6,6 +6,8 @@ import io.github.bedwarsrel.BedwarsRel;
 import io.github.bedwarsrel.game.Game;
 import io.github.bedwarsrel.utils.ChatWriter;
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -69,12 +71,23 @@ public final class RoomAssignmentService {
     final String room;
     final long groupId;
     final String detail;
+    final String server;
+    final String team;
+    final String roomState;
 
     private Decision(Outcome outcome, String room, long groupId, String detail) {
+      this(outcome, room, groupId, detail, null, null, null);
+    }
+
+    private Decision(Outcome outcome, String room, long groupId, String detail, String server,
+        String team, String roomState) {
       this.outcome = outcome;
       this.room = room;
       this.groupId = groupId;
       this.detail = detail;
+      this.server = server;
+      this.team = team;
+      this.roomState = roomState;
     }
 
     static Decision joinRoom(String room, long groupId) {
@@ -108,6 +121,7 @@ public final class RoomAssignmentService {
   private final ReportTransport transport;
   private final Logger logger;
   private final ExecutorService executor;
+  private ManagedRooms managed;
   private final ConcurrentHashMap<String, Long> groupIdByGame =
       new ConcurrentHashMap<String, Long>();
 
@@ -165,6 +179,24 @@ public final class RoomAssignmentService {
 
     instance = new RoomAssignmentService(config, prefix,
         MatchReportService.buildTokenProvider(config), new UrlConnectionTransport(), logger);
+    BedwarsRel plugin = BedwarsRel.getInstance();
+    String server = plugin == null ? ""
+        : plugin.getConfig().getString("match-reporting.managed-server", "").trim();
+    if (!server.isEmpty()) {
+      String suffix = "/assignment/";
+      if (!prefix.endsWith(suffix)) {
+        throw new IllegalArgumentException("Managed BedWars rooms require a standard /assignment/ URL");
+      }
+      String encoded;
+      try {
+        encoded = URLEncoder.encode(server, StandardCharsets.UTF_8.name()).replace("+", "%20");
+      } catch (java.io.UnsupportedEncodingException e) {
+        throw new IllegalStateException(e);
+      }
+      String roomUrl = prefix.substring(0, prefix.length() - suffix.length()) + "/rooms/" + encoded;
+      instance.managed = new ManagedRooms(BedwarsRel.getInstance(), server, roomUrl,
+          instance.transport, instance.tokenProvider, instance.executor, config.getTimeoutMillis(), logger);
+    }
     logger.info("MCA room assignment self-check: OPERATIONAL — endpoint=" + prefix
         + "<uuid>, credentials=" + config.describeCredentials()
         + ", timeout=" + config.getTimeoutMillis() + "ms");
@@ -172,6 +204,9 @@ public final class RoomAssignmentService {
 
   public static synchronized void shutdown() {
     if (instance != null) {
+      if (instance.managed != null) {
+        instance.managed.close();
+      }
       instance.executor.shutdownNow();
       instance = null;
     }
@@ -199,6 +234,11 @@ public final class RoomAssignmentService {
     }
     if (service == null || gameName == null) {
       return null;
+    }
+    if (service.managed != null) {
+      Game game = BedwarsRel.getInstance().getGameManager().getGame(gameName);
+      long group = game == null ? 0L : service.managed.groupFor(game);
+      return group > 0L ? group : null;
     }
     return service.groupIdByGame.remove(gameName);
   }
@@ -237,7 +277,10 @@ public final class RoomAssignmentService {
           new BukkitRunnable() {
             @Override
             public void run() {
-              RoomAssignmentService.this.applyDecision(uuid, decision);
+              // A lookup from a disconnected session must never admit its replacement.
+              if (BedwarsRel.getInstance().getServer().getPlayer(uuid) == player) {
+                RoomAssignmentService.this.applyDecision(uuid, decision);
+              }
             }
           }.runTask(BedwarsRel.getInstance());
         }
@@ -306,7 +349,8 @@ public final class RoomAssignmentService {
     if (room == null || room.trim().isEmpty()) {
       return Decision.unavailable("MCA reported assigned:true without a room");
     }
-    return Decision.joinRoom(room.trim(), data.getLong("group_id", 0L));
+    return new Decision(Outcome.JOIN_ROOM, room.trim(), data.getLong("group_id", 0L), "",
+        data.getString("server"), data.getString("team_id"), data.getString("room_state"));
   }
 
   /** Main-thread application of a lookup result. */
@@ -340,6 +384,13 @@ public final class RoomAssignmentService {
       this.logger.warning("MCA room assignment for player " + player.getName()
           + " named unknown room '" + decision.room + "' — returning the player to the lobby");
       this.sendToHubWithMessage(player, MSG_ROOM_UNAVAILABLE);
+      return;
+    }
+
+    if (decision.roomState != null || this.managed != null) {
+      if (this.managed == null || !this.managed.admit(game, player, decision)) {
+        this.sendToHubWithMessage(player, MSG_ROOM_UNAVAILABLE);
+      }
       return;
     }
 
@@ -399,12 +450,12 @@ public final class RoomAssignmentService {
       return;
     }
 
-    final String playerName = player.getName();
+    player.sendMessage(ChatWriter.pluginMessage(ChatColor.RED + message));
     new BukkitRunnable() {
       @Override
       public void run() {
-        Player current = BedwarsRel.getInstance().getServer().getPlayer(playerName);
-        if (current == null || !current.isOnline()) {
+        Player current = BedwarsRel.getInstance().getServer().getPlayer(player.getUniqueId());
+        if (current != player || !current.isOnline()) {
           return;
         }
         ByteArrayDataOutput out = ByteStreams.newDataOutput();
@@ -413,20 +464,52 @@ public final class RoomAssignmentService {
         current.sendPluginMessage(BedwarsRel.getInstance(), "BungeeCord", out.toByteArray());
       }
     }.runTaskLater(BedwarsRel.getInstance(), 5L);
+  }
 
-    new BukkitRunnable() {
-      @Override
-      public void run() {
-        ByteArrayDataOutput out = ByteStreams.newDataOutput();
-        out.writeUTF("Message");
-        out.writeUTF(playerName);
-        out.writeUTF(ChatWriter.pluginMessage(ChatColor.RED + message));
-        Player current = BedwarsRel.getInstance().getServer().getPlayer(playerName);
-        if (current != null && current.isOnline()) {
-          current.sendPluginMessage(BedwarsRel.getInstance(), "BungeeCord", out.toByteArray());
-        }
-      }
-    }.runTaskLater(BedwarsRel.getInstance(), 60L);
+  private static ManagedRooms managedRooms() {
+    RoomAssignmentService service = getInstance();
+    return service == null ? null : service.managed;
+  }
+
+  public static boolean managedAdmissionRequired() {
+    return BedwarsRel.getInstance().isBungee() && !BedwarsRel.getInstance().getConfig()
+        .getString("match-reporting.managed-server", "").trim().isEmpty();
+  }
+
+  public static boolean allArenaPlayersPresent(Game game) {
+    ManagedRooms managed = managedRooms();
+    return managed != null && managed.allPresent(game);
+  }
+
+  public static boolean allowArenaStart(Game game) {
+    ManagedRooms managed = managedRooms();
+    return managed != null && managed.allowStart(game);
+  }
+
+  public static void onArenaDeparture(Game game) {
+    ManagedRooms managed = managedRooms();
+    if (managed != null) {
+      managed.onDeparture(game);
+    }
+  }
+
+  public static void onArenaStarted(Game game) {
+    ManagedRooms managed = managedRooms();
+    if (managed != null) {
+      managed.onStarted(game);
+    }
+  }
+
+  public static void onArenaReset(Game game) {
+    ManagedRooms managed = managedRooms();
+    if (managed != null) {
+      managed.onReset(game);
+    }
+  }
+
+  static boolean deferArenaReport(Game game, MatchSummary summary) {
+    ManagedRooms managed = managedRooms();
+    return managed != null && managed.deferReport(game, summary);
   }
 
   /** Test/inspection hook: group ids currently remembered per game name. */

@@ -43,7 +43,8 @@ public abstract class GameCycle {
         this.runGameOver(winner);
       }
     } else {
-      if ((this.getGame().getTeamPlayers().size() == 0 || this.getGame().isOverSet())
+      if (((this.getGame().getTeamPlayers().isEmpty()
+          && this.getGame().getArenaReconnectableIds().isEmpty()) || this.getGame().isOverSet())
           && !this.isEndGameRunning()) {
         this.runGameOver(null);
       }

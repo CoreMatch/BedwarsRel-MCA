@@ -9,6 +9,7 @@ import io.github.bedwarsrel.events.BedwarsPlayerJoinedEvent;
 import io.github.bedwarsrel.events.BedwarsPlayerLeaveEvent;
 import io.github.bedwarsrel.events.BedwarsSaveGameEvent;
 import io.github.bedwarsrel.events.BedwarsTargetBlockDestroyedEvent;
+import io.github.bedwarsrel.mca.RoomAssignmentService;
 import io.github.bedwarsrel.shop.NewItemShop;
 import io.github.bedwarsrel.shop.Specials.SpecialItem;
 import io.github.bedwarsrel.statistics.PlayerStatistic;
@@ -27,6 +28,8 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Chunk;
@@ -55,6 +58,23 @@ import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.util.Vector;
 
 public class Game {
+
+  private final Map<UUID, ArenaRespawn> arenaRespawns = new HashMap<UUID, ArenaRespawn>();
+  private UUID arenaDisconnecting;
+
+  private static final class ArenaRespawn {
+    final Player previous;
+    final Team team;
+    final ItemStack[] items;
+    final ItemStack[] armor;
+
+    ArenaRespawn(Player previous, Team team, boolean keepInventory) {
+      this.previous = previous;
+      this.team = team;
+      this.items = keepInventory ? previous.getInventory().getContents() : null;
+      this.armor = keepInventory ? previous.getInventory().getArmorContents() : null;
+    }
+  }
 
   private boolean autobalance = false;
   private String builder = null;
@@ -1193,10 +1213,6 @@ public class Game {
     ArrayList<Player> players = this.getTeamPlayers();
     ArrayList<Team> teams = new ArrayList<>();
 
-    if (players.size() == 0 || players.isEmpty()) {
-      return null;
-    }
-
     for (Player player : players) {
       Team playerTeam = this.getPlayerTeam(player);
       if (teams.contains(playerTeam)) {
@@ -1207,6 +1223,12 @@ public class Game {
         teams.add(playerTeam);
       } else if (!playerTeam.isDead(this)) {
         teams.add(playerTeam);
+      }
+    }
+
+    for (ArenaRespawn seat : this.arenaRespawns.values()) {
+      if (!seat.team.isDead(this) && !teams.contains(seat.team)) {
+        teams.add(seat.team);
       }
     }
 
@@ -1230,7 +1252,16 @@ public class Game {
   }
 
   public boolean isStartable() {
-    return (this.hasEnoughPlayers() && this.hasEnoughTeams());
+    return this.hasEnoughPlayers() && this.hasEnoughTeams()
+        && (!RoomAssignmentService.managedAdmissionRequired()
+            || RoomAssignmentService.allArenaPlayersPresent(this));
+  }
+
+  public void ensureLobbyCountdown() {
+    if (this.state == GameState.WAITING && this.gameLobbyCountdown == null) {
+      this.gameLobbyCountdown = new GameLobbyCountdown(this);
+      this.gameLobbyCountdown.runTaskTimer(BedwarsRel.getInstance(), 20L, 20L);
+    }
   }
 
   public void kickAllPlayers() {
@@ -1316,6 +1347,9 @@ public class Game {
   }
 
   public void playerJoinTeam(Player player, Team team) {
+    if (RoomAssignmentService.managedAdmissionRequired()) {
+      return;
+    }
     if (team.getPlayers().size() >= team.getMaxPlayers()) {
       player.sendMessage(
           ChatWriter.pluginMessage(ChatColor.RED + BedwarsRel._l(player, "errors.teamfull")));
@@ -1355,7 +1389,21 @@ public class Game {
   }
 
   public boolean playerJoins(final Player p) {
+    return !RoomAssignmentService.managedAdmissionRequired() && this.playerJoins(p, null);
+  }
 
+  public boolean joinArenaPlayer(final Player p, Team team) {
+    if (this.state != GameState.WAITING || this.isFull() || team == null
+        || team.getPlayers().size() >= team.getMaxPlayers()) {
+      return false;
+    }
+    if (BedwarsRel.getInstance().getGameManager().getGameOfPlayer(p) == this) {
+      return this.getPlayerTeam(p) == team;
+    }
+    return this.playerJoins(p, team);
+  }
+
+  private boolean playerJoins(final Player p, Team arenaTeam) {
     if (this.state == GameState.STOPPED
         || (this.state == GameState.RUNNING && !BedwarsRel.getInstance().spectationEnabled())) {
       if (this.cycle instanceof BungeeGameCycle) {
@@ -1423,7 +1471,13 @@ public class Game {
       storage.store();
       storage.clean();
 
-      if (!BedwarsRel.getInstance().isBungee()) {
+      if (arenaTeam != null) {
+        this.getPlayerSettings(p).setTeleporting(true);
+        if (!p.teleport(this.getLobby())) {
+          this.playerLeave(p, false);
+          return false;
+        }
+      } else if (!BedwarsRel.getInstance().isBungee()) {
         final Location location = this.getPlayerTeleportLocation(p);
         if (!p.getLocation().equals(location)) {
           this.getPlayerSettings(p).setTeleporting(true);
@@ -1462,7 +1516,12 @@ public class Game {
         }
       }
 
-      if (!this.isAutobalanceEnabled()) {
+      if (arenaTeam != null) {
+        if (!arenaTeam.addPlayer(p)) {
+          this.playerLeave(p, false);
+          return false;
+        }
+      } else if (!this.isAutobalanceEnabled()) {
         this.freePlayers.add(p);
       } else {
         Team team = this.getLowestTeam();
@@ -1474,10 +1533,7 @@ public class Game {
       }
 
       if (this.isStartable()) {
-        if (this.gameLobbyCountdown == null) {
-          this.gameLobbyCountdown = new GameLobbyCountdown(this);
-          this.gameLobbyCountdown.runTaskTimer(BedwarsRel.getInstance(), 20L, 20L);
-        }
+        this.ensureLobbyCountdown();
       } else {
         if (!this.hasEnoughPlayers()) {
           int playersNeeded = this.getMinPlayers() - this.getPlayerAmount();
@@ -1510,6 +1566,9 @@ public class Game {
   }
 
   public boolean playerLeave(Player p, boolean kicked) {
+    if (this.state == GameState.WAITING && this.getPlayerTeam(p) != null) {
+      RoomAssignmentService.onArenaDeparture(this);
+    }
     this.getPlayerSettings(p).setTeleporting(true);
     Team team = this.getPlayerTeam(p);
 
@@ -1945,6 +2004,9 @@ public class Game {
       return false;
     }
 
+    if (RoomAssignmentService.managedAdmissionRequired() && !RoomAssignmentService.allowArenaStart(this)) {
+      return false;
+    }
     BedwarsGameStartEvent startEvent = new BedwarsGameStartEvent(this);
     BedwarsRel.getInstance().getServer().getPluginManager().callEvent(startEvent);
 
@@ -1979,6 +2041,9 @@ public class Game {
     this.teleportPlayersToTeamSpawn();
     this.startedAt = System.currentTimeMillis();
 
+    this.participants.clear();
+    this.playerSurvivalTimes.clear();
+    this.arenaRespawns.clear();
     for (Team team : this.teams.values()) {
       for (Player player : team.getPlayers()) {
         this.participants.put(player, team);
@@ -2020,6 +2085,7 @@ public class Game {
                   ImmutableMap.of("game", this.getRegion().getName()))));
     }
 
+    RoomAssignmentService.onArenaStarted(this);
     BedwarsGameStartedEvent startedEvent = new BedwarsGameStartedEvent(this);
     BedwarsRel.getInstance().getServer().getPluginManager().callEvent(startedEvent);
 
@@ -2090,6 +2156,112 @@ public class Game {
     };
 
     this.runningTasks.add(task.runTaskTimer(BedwarsRel.getInstance(), 0L, 20L));
+  }
+
+  /**
+   * Disconnecting a live Arena player uses Bukkit's regular death event so
+   * kill attribution, drops and death statistics follow the normal game path.
+   */
+  public boolean disconnectArenaPlayer(Player player) {
+    Team team = this.getPlayerTeam(player);
+    if (!RoomAssignmentService.managedAdmissionRequired() || this.state != GameState.RUNNING
+        || this.cycle.isEndGameRunning() || team == null || this.isSpectator(player)) {
+      return false;
+    }
+
+    if (!team.isDead(this)) {
+      boolean keep = BedwarsRel.getInstance().getBooleanConfig("keep-inventory-on-death", false);
+      this.arenaRespawns.put(player.getUniqueId(), new ArenaRespawn(player, team, keep));
+    }
+    if (!player.isDead() && player.getHealth() > 0.0D) {
+      this.arenaDisconnecting = player.getUniqueId();
+      try {
+        player.setHealth(0.0D);
+      } finally {
+        this.arenaDisconnecting = null;
+      }
+    }
+    if (!this.arenaRespawns.containsKey(player.getUniqueId())) {
+      this.playerSurvivalTimes.putIfAbsent(player,
+          (int) ((System.currentTimeMillis() - this.startedAt) / 1000L));
+    }
+    this.playerLeave(player, false);
+    return true;
+  }
+
+  public boolean isArenaDisconnecting(Player player) {
+    return player.getUniqueId().equals(this.arenaDisconnecting);
+  }
+
+  public boolean rejoinArenaPlayer(Player player, Team team) {
+    ArenaRespawn seat = this.arenaRespawns.get(player.getUniqueId());
+    if (seat == null || this.state != GameState.RUNNING || this.cycle.isEndGameRunning()
+        || seat.team != team || team.isDead(this)) {
+      return false;
+    }
+    BedwarsRel.getInstance().getGameManager().addGamePlayer(player, this);
+    this.addPlayerSettings(player);
+    PlayerStorage storage = this.addPlayerStorage(player);
+    storage.store();
+    storage.clean();
+    if (!team.addPlayer(player)) {
+      this.playerLeave(player, false);
+      return false;
+    }
+    this.getPlayerSettings(player).setTeleporting(true);
+    if (!player.teleport(team.getSpawnLocation())) {
+      this.playerLeave(player, false);
+      return false;
+    }
+    this.arenaRespawns.remove(player.getUniqueId());
+    this.participants.remove(seat.previous);
+    this.participants.put(player, team);
+    player.setHealth(player.getMaxHealth());
+    player.setFoodLevel(20);
+    player.setAllowFlight(false);
+    if (seat.items != null) {
+      player.getInventory().setContents(seat.items);
+      player.getInventory().setArmorContents(seat.armor);
+    } else {
+      // Normal respawns do not award lobby team armor.
+      player.getInventory().setArmorContents(new ItemStack[4]);
+    }
+    this.setPlayerDamager(player, null);
+    this.setPlayerGameMode(player);
+    this.setPlayerVisibility(player);
+    if (BedwarsRel.getInstance().getRespawnProtectionTime() > 0) {
+      this.addProtection(player).runProtection();
+    }
+    this.updateScoreboard();
+    return true;
+  }
+
+  public TreeSet<String> getArenaReconnectableIds() {
+    TreeSet<String> ids = new TreeSet<String>();
+    if (this.state == GameState.RUNNING && !this.cycle.isEndGameRunning()) {
+      for (Map.Entry<UUID, ArenaRespawn> entry : this.arenaRespawns.entrySet()) {
+        if (!entry.getValue().team.isDead(this)) {
+          ids.add(entry.getKey().toString());
+        }
+      }
+    }
+    return ids;
+  }
+
+  public void resetArenaRoom() {
+    if (this.gameLobbyCountdown != null) {
+      this.gameLobbyCountdown.cancel();
+      this.gameLobbyCountdown = null;
+    }
+    this.isStopping = true;
+    this.stopWorkers();
+    this.kickAllPlayers();
+    this.clearProtections();
+    this.arenaRespawns.clear();
+    this.resetRegion();
+    this.resetScoreboard();
+    this.setState(GameState.WAITING);
+    this.isStopping = false;
   }
 
   public boolean stop() {

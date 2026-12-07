@@ -327,6 +327,23 @@ public class GameManager {
     }
   }
 
+  /** Rebinds one restored arena to the newly loaded Bukkit world. */
+  public Game reloadArena(Game previous) {
+    this.games.remove(previous);
+    File directory = new File(BedwarsRel.getInstance().getDataFolder(), GameManager.gamesPath);
+    this.loadGame(new File(new File(directory, previous.getName()), "game.yml"));
+    Game restored = this.getGame(previous.getName());
+    if (restored != null && restored.run(BedwarsRel.getInstance().getServer().getConsoleSender())) {
+      restored.getCycle().onGameLoaded();
+      return restored;
+    }
+    if (restored != null) {
+      this.games.remove(restored);
+    }
+    this.games.add(previous);
+    return null;
+  }
+
   public void reloadGames() {
     this.unloadGames();
 

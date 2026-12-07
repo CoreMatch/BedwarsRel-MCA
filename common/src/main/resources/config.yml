@@ -976,6 +976,18 @@ match-reporting:
   # it from api-url (…/api/matches -> …/api/matchmaking/assignment/).
   # type: string
   assignment-url: ""
+  # Set to the name of this BedWars sub-server in the Arena inventory.
+  # Leave empty for legacy room assignments. A managed sub-server is dedicated
+  # to Arena. Map each Arena team label to the BedwarsRel team name in each room.
+  managed-server: ""
+  # team-mapping:
+  #   bw-room-1:
+  #     A: Red
+  #     B: Blue
+  # Recovery templates live under plugins/BedwarsRel/arena-templates/.
+  # Each managed room uses a dedicated non-default Bukkit world.
+  # world-templates:
+  #   bw-room-1: bw-room-1-clean
   # Legacy static bearer token (treated as credentials.service-token).
   # Keep the placeholder value to leave it unused.
   # type: string
@@ -987,7 +999,8 @@ match-reporting:
   # When no credential form is configured, reporting is skipped with a warning.
   credentials:
     # Form A: static service token registered in the MatchCoreArena server's
-    # config/tokens.yaml with the match:report scope
+    # config/tokens.yaml with the match:report scope. Managed rooms also need
+    # bedwars:room:<managed-server> on that token.
     # type: string
     service-token: ""
     # Form B: OAuth2 client_credentials exchange; the fetched access token is
