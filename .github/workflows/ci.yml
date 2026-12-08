@@ -1,3 +1,4 @@
+# The JAR targets the JVM and is shared by all supported operating systems and architectures.
 # Full-build CI: builds and tests every module, including the NMS modules
 # (v1_8_r1..v1_12_r1) and the shaded plugin module.
 #
@@ -17,6 +18,8 @@ on:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
+
+  workflow_dispatch:
 
 jobs:
   build:
@@ -39,3 +42,9 @@ jobs:
 
     - name: Build and test all modules
       run: mvn -B clean package --no-transfer-progress
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: bedwarsrel-mca
+        path: plugin/target/BedwarsRel*.jar
+        if-no-files-found: error
