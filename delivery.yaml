@@ -1,0 +1,32 @@
+# BedwarsRel-MCA 交付配置（grail ci）。
+#
+# 本仓是 kind: plugin 的 JVM 产物：装进第三方 MC 服务端（CraftBukkit/Spigot/Paper
+# 1.8.x 或 1.12），没有自己的进程、端口与健康面，子服也不在编排体系内。因此本配置
+# 只声明构建与签名分发，不声明 desired / constraints 与环境清单——只能以
+#   grail ci --config delivery.yaml --environment production --project bedwarsrel-mca --no-submit-delivery
+# 发布；直接提交交付版本会因缺少期望配置而显式报错，不会生成半截交付。
+# 宿主侧的安装与配置仍由已授权的宿主集成承担（见 deploy-manifest.yaml 的 plugin 段）。
+# 令牌只从环境变量读取，秘密不进本文件（见 Grail README）。
+projects:
+  bedwarsrel-mca:
+    repo: .
+    git_repo: CoreMatch/BedwarsRel-MCA
+    service_id: bedwarsrel-mca
+    grail_project: bedwarsrel-mca
+    channel: ci
+    build:
+      # NMS 模块依赖带外 CraftBukkit jar：仓库根目录已有同名 jar（被 gitignore）时
+      # 直接使用，否则从本仓 git 历史中按 SHA-256 校验提取——浅克隆会显式失败，
+      # 交付构建必须在完整克隆上执行。需要 JDK 17。
+      # 测试随 package 执行（不加 -DskipTests），故不另声明检查命令。
+      check: []
+      build:
+        - bash build/get-dependencies.sh
+        - mvn -B clean package --no-transfer-progress
+      platforms: [any]
+      artifacts:
+        - {resource: bedwarsrel-mca, path: plugin/target/BedwarsRel-1.3.6-SNAPSHOT.jar, platform: any}
+    depends_on: []
+environments:
+  production:
+    grail_base_url: http://www.lan:2780
