@@ -110,3 +110,17 @@ re-report returns the existing match without settling it again.)
   change the stats-read timing and diverge from the engine's settlement
   timing; not adopted now. Reopen as its own item if competitive stat
   accuracy ever demands it.
+
+## 8. `perf_tweak` pinned at 1.0 while the contract reserves 0.85
+
+- Current: `MatchReportPayload` sends `perf_tweak=1.0` on every report.
+- Why: this mirrors the server-side conservative default and is listed as an
+  open decision in MatchCoreArena-Server knowledge 0007 (item 1): either accept
+  1.0 as a contract amendment or change the reporting value to the reserved
+  0.85. The server entry records it as explicitly deferred by the author.
+- **Open (2026-12-14, Phase G discretion)**: confirmed status-quo, re-checked
+  against `common/src/main/java/io/github/bedwarsrel/mca/MatchReportPayload.java`
+  and the server `internal/handler/rating.go` comments. Nothing to implement in
+  the plugin either way; this entry exists so the reporter repo can find the
+  decision. Tracking stays in server knowledge 0007 — resolve there and this
+  entry closes with it.
