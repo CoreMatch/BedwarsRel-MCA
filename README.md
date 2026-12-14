@@ -23,6 +23,17 @@ BedwarsRel-MCA is a MatchCore Arena fork of BedwarsRel for server operators who 
 - [BedwarsRel upstream](https://github.com/BedwarsRel/BedwarsRel) — original project and upstream issues
 - [This fork](https://github.com/CoreMatch/BedwarsRel-MCA/issues) — report fork-specific issues here
 
+## Build from source
+
+Use JDK 17 and Maven. Start from a full Git checkout so the dependency script can recover and checksum the four CraftBukkit build JARs.
+
+```bash
+bash build/get-dependencies.sh
+mvn clean package
+```
+
+The shaded plugin is written to `plugin/target/BedwarsRel*.jar`. The build targets Java 8 bytecode and includes adapters for Minecraft 1.8 and 1.12.
+
 ## Compatibility and limits
 
 Supports Minecraft 1.8.x and 1.12 only. If the bounded report buffer fills, overflow reports can be dropped.

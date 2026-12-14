@@ -23,6 +23,17 @@ BedwarsRel-MCA 是 BedwarsRel 的 MatchCore Arena 分支，面向希望保留熟
 - [BedwarsRel 上游](https://github.com/BedwarsRel/BedwarsRel) — 原项目与上游问题追踪
 - [本分支](https://github.com/CoreMatch/BedwarsRel-MCA/issues) — 分支特有问题请在此反馈
 
+## 从源码构建
+
+使用 JDK 17、Maven 和包含完整 Git 历史的检出。依赖脚本会读取并校验构建所需的四个 CraftBukkit JAR。
+
+```bash
+bash build/get-dependencies.sh
+mvn clean package
+```
+
+带依赖的插件 JAR 位于 `plugin/target/BedwarsRel*.jar`。编译目标为 Java 8 字节码，包含 Minecraft 1.8 和 1.12 的适配模块。
+
 ## 兼容性与限制
 
 仅支持 Minecraft 1.8.x 与 1.12。有界上报缓冲区满后，溢出的上报可能被丢弃。
